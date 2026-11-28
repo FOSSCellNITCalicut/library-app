@@ -4,17 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:library_nitc/cache/http_cache.dart';
-import 'package:library_nitc/globals.dart' show appCacheStore;
+import 'package:library_nitc/globals.dart' show appCacheStore, kBackendBaseUrl;
 
-// Change this to the actual backend URL when deploying.
-const String _backendBaseUrl = 'http://localhost:8000';
+const String _backendBaseUrl = kBackendBaseUrl;
 
 const String _refreshTokenKey = 'refresh_token';
 
 const _secureStorage = FlutterSecureStorage();
 
 enum GoogleLoginChallenge { studentPassword, facultyCredentials }
-
 
 class AuthProvider extends ChangeNotifier {
   String? _accessToken;
@@ -39,11 +37,19 @@ class AuthProvider extends ChangeNotifier {
   ///
   /// Throws a [String] error message on failure (wrong credentials, network
   /// error, etc.) so the UI can display it.
-  Future<void> login(String rollNo, String password, {bool rememberMe = false}) async {
+  Future<void> login(
+    String rollNo,
+    String password, {
+    bool rememberMe = false,
+  }) async {
     final response = await http.post(
       Uri.parse('$_backendBaseUrl/api/v1/login'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'roll_no': rollNo, 'password': password, 'remember_me': rememberMe}),
+      body: jsonEncode({
+        'roll_no': rollNo,
+        'password': password,
+        'remember_me': rememberMe,
+      }),
     );
 
     if (response.statusCode == 401) {
@@ -92,7 +98,8 @@ class AuthProvider extends ChangeNotifier {
         return GoogleLoginChallenge.facultyCredentials;
       }
       if (code == 'invalid_credentials') {
-        final userType = detail is Map<String, dynamic> ? detail['user_type'] : null;
+        final userType =
+            detail is Map<String, dynamic> ? detail['user_type'] : null;
         throw userType == 'student'
             ? 'The Koha password is incorrect.'
             : 'The employee ID or Koha password is incorrect.';
@@ -104,7 +111,9 @@ class AuthProvider extends ChangeNotifier {
       throw 'Google sign-in failed (${response.statusCode}). Please try again.';
     }
 
-    await _acceptLoginResponse(jsonDecode(response.body) as Map<String, dynamic>);
+    await _acceptLoginResponse(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
     return null;
   }
 
