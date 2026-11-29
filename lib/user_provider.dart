@@ -6,10 +6,9 @@ import 'package:library_nitc/cache/cache_policy.dart';
 import 'package:library_nitc/cache/cache_store.dart';
 import 'package:library_nitc/cache/cached_http_client.dart';
 import 'package:library_nitc/auth_provider.dart';
-import 'package:library_nitc/globals.dart' show appCacheStore;
+import 'package:library_nitc/globals.dart' show appCacheStore, kBackendBaseUrl;
 
-// Matches auth_provider.dart -- localhost alias for the Android emulator.
-const String _backendBaseUrl = 'http://localhost:8000';
+const String _backendBaseUrl = kBackendBaseUrl;
 
 class CheckedOutBook {
   final int biblioId;
@@ -96,7 +95,11 @@ class FineHistoryItem {
   final String date;
   final String status;
 
-  FineHistoryItem({required this.amount, required this.date, required this.status,});
+  FineHistoryItem({
+    required this.amount,
+    required this.date,
+    required this.status,
+  });
 
   factory FineHistoryItem.fromJson(Map<String, dynamic> json) {
     return FineHistoryItem(
@@ -297,7 +300,11 @@ class UserProvider extends ChangeNotifier {
       if (response.statusCode == 401 && authProvider != null) {
         final refreshed = await authProvider.tryRefresh();
         if (refreshed) {
-          return fetchProfile(authProvider.accessToken!, forceRefresh: true, authProvider: authProvider);
+          return fetchProfile(
+            authProvider.accessToken!,
+            forceRefresh: true,
+            authProvider: authProvider,
+          );
         }
         profileError = 'Session expired. Please log in again.';
         profileLoading = false;
