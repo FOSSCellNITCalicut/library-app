@@ -89,5 +89,6 @@ Response
 * Users are identified by roll number (e.g. `B23CS001`), not email. NITC Koha uses roll number as `userid`.
 * On login, store the `access_token` in memory and the `refresh_token` in the OS Keychain/Keystore (Flutter: `flutter_secure_storage`).
 * The access token expires in 15 minutes. Use `POST /auth/refresh` to get a new one silently before it expires.
-* The `remember_me` checkbox in `AuthScreen` is unrelated to `tryRefresh()` -- it controls whether the *backend* can re-authenticate with Koha on the app's behalf, not whether the app itself stays logged in.
+* `remember_me` checkbox in `AuthScreen` is unrelated to `tryRefresh()` -- it controls whether the *backend* can re-authenticate with Koha on the app's behalf, not whether the app itself stays logged in.
+* Both login endpoints are rate-limited server-side (3 attempts per minute per IP). On `429`, `AuthProvider` shows "Too many login attempts. Try again in N seconds." using the `Retry-After` header; the sign-in form stays as-is, so the user just retries after the window.
 * See `library-app-backend/documentation/auth.md` for the full authentication specification.
