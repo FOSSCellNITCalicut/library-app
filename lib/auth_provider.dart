@@ -56,6 +56,10 @@ class AuthProvider extends ChangeNotifier {
       throw 'Invalid roll number or password.';
     }
 
+    if (response.statusCode == 429) {
+      throw _rateLimitMessage(response);
+    }
+
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode}). Please try again.';
     }
@@ -63,6 +67,17 @@ class AuthProvider extends ChangeNotifier {
     final data = jsonDecode(response.body) as Map<String, dynamic>;
 
     await _acceptLoginResponse(data);
+  }
+
+  /// 429 from the login endpoints: include the backend's Retry-After window
+  /// when present so the user knows exactly when to retry.
+  String _rateLimitMessage(http.Response response) {
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+    if (seconds != null && seconds > 0) {
+      return 'Too many login attempts. Try again in $seconds '
+          '${seconds == 1 ? 'second' : 'seconds'}.';
+    }
+    return 'Too many login attempts. Please wait a minute and try again.';
   }
 
   /// POST a verified Google ID token to the backend.
@@ -105,6 +120,10 @@ class AuthProvider extends ChangeNotifier {
             : 'The employee ID or Koha password is incorrect.';
       }
       throw detail is String ? detail : 'Google sign-in was not accepted.';
+    }
+
+    if (response.statusCode == 429) {
+      throw _rateLimitMessage(response);
     }
 
     if (response.statusCode != 200) {
