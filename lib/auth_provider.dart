@@ -4,17 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:library_nitc/cache/http_cache.dart';
-import 'package:library_nitc/globals.dart' show appCacheStore;
+import 'package:library_nitc/globals.dart' show appCacheStore, kBackendBaseUrl;
 
-// Change this to the actual backend URL when deploying.
-const String _backendBaseUrl = 'http://localhost:8000';
+const String _backendBaseUrl = kBackendBaseUrl;
 
 const String _refreshTokenKey = 'refresh_token';
 
 const _secureStorage = FlutterSecureStorage();
 
 enum GoogleLoginChallenge { studentPassword, facultyCredentials }
-
 
 class AuthProvider extends ChangeNotifier {
   String? _accessToken;
@@ -39,15 +37,27 @@ class AuthProvider extends ChangeNotifier {
   ///
   /// Throws a [String] error message on failure (wrong credentials, network
   /// error, etc.) so the UI can display it.
-  Future<void> login(String rollNo, String password, {bool rememberMe = false}) async {
+  Future<void> login(
+    String rollNo,
+    String password, {
+    bool rememberMe = false,
+  }) async {
     final response = await http.post(
       Uri.parse('$_backendBaseUrl/api/v1/login'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'roll_no': rollNo, 'password': password, 'remember_me': rememberMe}),
+      body: jsonEncode({
+        'roll_no': rollNo,
+        'password': password,
+        'remember_me': rememberMe,
+      }),
     );
 
     if (response.statusCode == 401) {
       throw 'Invalid roll number or password.';
+    }
+
+    if (response.statusCode == 429) {
+      throw _rateLimitMessage(response);
     }
 
     if (response.statusCode != 200) {
@@ -57,6 +67,17 @@ class AuthProvider extends ChangeNotifier {
     final data = jsonDecode(response.body) as Map<String, dynamic>;
 
     await _acceptLoginResponse(data);
+  }
+
+  /// 429 from the login endpoints: include the backend's Retry-After window
+  /// when present so the user knows exactly when to retry.
+  String _rateLimitMessage(http.Response response) {
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+    if (seconds != null && seconds > 0) {
+      return 'Too many login attempts. Try again in $seconds '
+          '${seconds == 1 ? 'second' : 'seconds'}.';
+    }
+    return 'Too many login attempts. Please wait a minute and try again.';
   }
 
   /// POST a verified Google ID token to the backend.
@@ -92,7 +113,8 @@ class AuthProvider extends ChangeNotifier {
         return GoogleLoginChallenge.facultyCredentials;
       }
       if (code == 'invalid_credentials') {
-        final userType = detail is Map<String, dynamic> ? detail['user_type'] : null;
+        final userType =
+            detail is Map<String, dynamic> ? detail['user_type'] : null;
         throw userType == 'student'
             ? 'The Koha password is incorrect.'
             : 'The employee ID or Koha password is incorrect.';
@@ -100,11 +122,17 @@ class AuthProvider extends ChangeNotifier {
       throw detail is String ? detail : 'Google sign-in was not accepted.';
     }
 
+    if (response.statusCode == 429) {
+      throw _rateLimitMessage(response);
+    }
+
     if (response.statusCode != 200) {
       throw 'Google sign-in failed (${response.statusCode}). Please try again.';
     }
 
-    await _acceptLoginResponse(jsonDecode(response.body) as Map<String, dynamic>);
+    await _acceptLoginResponse(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
     return null;
   }
 
