@@ -449,10 +449,16 @@ class _RenewButtonState extends State<_RenewButton> {
       final result = await context.read<UserProvider>().renewBook(token, widget.book.issueId);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not renew. Try again later.")),
+        SnackBar(
+          content: Text(
+            e is SessionExpiredException
+                ? e.toString()
+                : "Could not renew. Try again later.",
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _loading = false);

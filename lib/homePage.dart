@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:library_nitc/bookPage.dart';
 import 'package:library_nitc/bookSharingCornerPage.dart';
 import 'package:library_nitc/auth_provider.dart';
+import 'package:library_nitc/authScreen.dart';
 import 'package:library_nitc/models/book_summary.dart';
 import 'package:library_nitc/models/daily_quote.dart';
 import 'package:library_nitc/models/new_arrival.dart';
@@ -35,6 +36,13 @@ class _HomePageState extends State<HomePage> {
   OpacHomeData? _opacData;
   bool _opacLoading = true;
   String? _opacError;
+
+  /// Token the profile was last fetched with.
+  ///
+  /// The profile tab watches [AuthProvider] for a new token as well, but the
+  /// tabs are built lazily, so this screen may be the only one mounted when a
+  /// re-login happens -- the refetch has to happen here too.
+  String? _profileToken;
 
   @override
   void initState() {
@@ -76,10 +84,23 @@ class _HomePageState extends State<HomePage> {
     final userProvider = context.watch<UserProvider>();
     final loggedIn = auth.isLoggedIn;
 
-    if (loggedIn && userProvider.profile == null && !userProvider.profileLoading && userProvider.profileError == null) {
-      final token = auth.accessToken;
-      if (token != null) {
+    final token = auth.accessToken;
+    if (loggedIn && token != null) {
+      final firstObservation = _profileToken == null;
+      final renewedSession = !firstObservation && token != _profileToken;
+      _profileToken = token;
+      // First time this screen sees the session: load the profile, unless an
+      // earlier attempt already failed or the session is known dead -- a
+      // retry would only repeat the 401 that got us here.
+      final firstLoad = firstObservation &&
+          userProvider.profile == null &&
+          !userProvider.profileLoading &&
+          userProvider.profileError == null;
+      // A different token means the user signed in again: always reload, it
+      // is what clears the session-expired state.
+      if (renewedSession || firstLoad) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           context.read<UserProvider>().fetchProfile(token, authProvider: auth);
         });
       }
@@ -93,6 +114,11 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(padding: const EdgeInsets.all(12.0), child: HomeHeader()),
+            if (loggedIn && userProvider.sessionExpired)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: _SessionExpiredCard(),
+              ),
             _buildTopOpacSections(),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -154,7 +180,9 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.only(top: 12, bottom: 12),
               child: SizedBox(height: 250, child: OpacNewArrivals(data: _opacData?.newArrivals ?? [], loading: _opacLoading)),
             ),
-            if (loggedIn) ...[
+            // The profile-based sections are hidden while the session is
+            // dead: the profile is gone and the numbers would be blank.
+            if (loggedIn && !userProvider.sessionExpired) ...[
               Padding(
                 padding: EdgeInsets.all(12),
                 child: StatWidget(
@@ -307,6 +335,65 @@ class BookSharingCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown instead of the profile sections when the backend has rejected both
+/// tokens. Offers the same LOGIN button as the profile tab, so a dead session
+/// can be recovered from the home screen too -- the profile tab may never
+/// have been opened.
+class _SessionExpiredCard extends StatelessWidget {
+  const _SessionExpiredCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: context.cs.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.lock_outline,
+              size: 36,
+              color: context.cs.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              sessionExpiredMessage,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: context.cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 200,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.cs.onSurface,
+                  foregroundColor: context.cs.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'LOGIN',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -54,7 +54,13 @@ class _HoldsPageState extends State<HoldsPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not cancel hold. Try again later.")),
+        SnackBar(
+          content: Text(
+            e is SessionExpiredException
+                ? e.toString()
+                : "Could not cancel hold. Try again later.",
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _cancelling.remove(hold.reserveId));
