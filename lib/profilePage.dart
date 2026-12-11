@@ -83,20 +83,27 @@ class _ProfileContent extends StatefulWidget {
 }
 
 class _ProfileContentState extends State<_ProfileContent> {
-  bool _navigatingToLogin = false;
+  /// Token this state last fetched with.
+  ///
+  /// [didUpdateWidget] can't compare `oldWidget.auth.accessToken` against
+  /// `widget.auth.accessToken`: both point at the same [AuthProvider] instance,
+  /// whose token has already been replaced by the time the rebuild happens,
+  /// so the two always match and a re-login would never trigger a refetch.
+  String? _lastToken;
 
   @override
   void initState() {
     super.initState();
+    _lastToken = widget.auth.accessToken;
     _fetchProfile(widget.auth.accessToken);
   }
 
   @override
   void didUpdateWidget(_ProfileContent oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldToken = oldWidget.auth.accessToken;
     final newToken = widget.auth.accessToken;
-    if (newToken != null && newToken != oldToken) {
+    if (newToken != null && newToken != _lastToken) {
+      _lastToken = newToken;
       _fetchProfile(newToken);
     }
   }
@@ -104,6 +111,7 @@ class _ProfileContentState extends State<_ProfileContent> {
   void _fetchProfile(String? token) {
     if (token == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<UserProvider>().fetchProfile(token, authProvider: widget.auth);
     });
   }
@@ -125,16 +133,6 @@ class _ProfileContentState extends State<_ProfileContent> {
 
         if (userProvider.profileError != null && profile == null) {
           final isSessionExpired = userProvider.profileError!.contains('Session expired');
-          if (isSessionExpired) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!_navigatingToLogin && mounted) {
-                _navigatingToLogin = true;
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AuthScreen()),
-                );
-              }
-            });
-          }
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
@@ -142,8 +140,26 @@ class _ProfileContentState extends State<_ProfileContent> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(userProvider.profileError!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  if (!isSessionExpired)
+                  const SizedBox(height: 16),
+                  if (isSessionExpired)
+                    SizedBox(
+                      width: 200,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const AuthScreen()),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.cs.onSurface,
+                          foregroundColor: context.cs.surface,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('LOGIN', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    )
+                  else
                     ElevatedButton(
                       onPressed: () {
                         final token = auth.accessToken;
