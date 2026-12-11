@@ -542,10 +542,16 @@ class _BookDetailCardState extends State<BookDetailCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.message)),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not renew. Try again later.")),
+        SnackBar(
+          content: Text(
+            e is SessionExpiredException
+                ? e.toString()
+                : "Could not renew. Try again later.",
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _renewLoading = false);
@@ -1117,7 +1123,9 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
     } catch (e) {
       setState(() {
         _loading = false;
-        _loadError = 'Could not check hold availability for this item.';
+        _loadError = e is SessionExpiredException
+            ? e.toString()
+            : 'Could not check hold availability for this item.';
       });
     }
   }
@@ -1140,7 +1148,12 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      _showResultDialog(success: false, message: 'Could not place hold. Try again later.');
+      _showResultDialog(
+        success: false,
+        message: e is SessionExpiredException
+            ? e.toString()
+            : 'Could not place hold. Try again later.',
+      );
     }
   }
 

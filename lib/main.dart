@@ -67,7 +67,14 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => UserProvider(cacheStore: cacheStore)),
+        ChangeNotifierProvider(
+          // The AuthProvider is handed over so any authenticated request can
+          // attempt a silent token refresh when the backend answers 401.
+          create: (context) => UserProvider(
+            auth: context.read<AuthProvider>(),
+            cacheStore: cacheStore,
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => CurriculumProvider(cacheStore: cacheStore)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],

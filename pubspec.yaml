@@ -61,6 +61,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   sqflite_common_ffi: ^2.3.4+3
+  # Used by tests to install TestFlutterSecureStoragePlatform as the
+  # FlutterSecureStoragePlatform.instance.
+  flutter_secure_storage_platform_interface: ^1.1.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
