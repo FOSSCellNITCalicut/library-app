@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:library_nitc/auth_provider.dart';
 import 'package:library_nitc/globals.dart';
 import 'package:library_nitc/theme/app_colors.dart';
+import 'package:library_nitc/theme/app_theme.dart';
 import 'package:library_nitc/user_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -292,7 +293,9 @@ class _BookPageState extends State<BookPage> {
   return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        foregroundColor: context.cs.onSurface,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: AppTheme.systemOverlayStyle(Theme.of(context).brightness),
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: Icon(Icons.arrow_back),
@@ -306,7 +309,7 @@ class _BookPageState extends State<BookPage> {
     body: SingleChildScrollView(
       controller: _scrollController,
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
+      child: SafeArea(top: false, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BookDetailCard(book: b),
@@ -336,7 +339,7 @@ class _BookPageState extends State<BookPage> {
           if (b.searchString != null && b.searchString!.isNotEmpty)
             _buildSimilarBooksSection(b.searchString!),
         ],
-      ),
+      )),
     ),
   );
 }
@@ -1180,7 +1183,7 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
         ),
         title: Text("Place Hold"),
       ),
-      body: Padding(
+      body: SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1227,7 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
             Expanded(child: _buildBody()),
           ],
         ),
-      ),
+      )),
     );
   }
 

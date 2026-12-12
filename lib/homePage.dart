@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:library_nitc/aboutPage.dart';
 import 'package:library_nitc/bookPage.dart';
 import 'package:library_nitc/bookSharingCornerPage.dart';
 import 'package:library_nitc/auth_provider.dart';
@@ -88,7 +89,7 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       backgroundColor: context.cs.surface,
       body: SingleChildScrollView(
-        child: Column(
+        child: SafeArea(top: false, child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -182,7 +183,7 @@ class _HomePageState extends State<HomePage> {
             ],
 
           ],
-        ),
+        )),
       ),
     );
   }
@@ -318,7 +319,6 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = context.watch<ThemeProvider>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -335,20 +335,65 @@ class HomeHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              onPressed: () => themeProvider.toggle(),
-              icon: Icon(themeProvider.icon, size: 24),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
               onPressed: () {
                 pushScreenWithNavBar(context, const Notifpage());
               },
               icon: const Icon(Icons.notifications_none_outlined, size: 28),
             ),
+            const _HeaderMenu(),
           ],
         ),
         const SizedBox(height: 12),
         const MainSearchBar(),
+      ],
+    );
+  }
+}
+
+enum _HeaderMenuAction { about, toggleTheme }
+
+class _HeaderMenu extends StatelessWidget {
+  const _HeaderMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+
+    return PopupMenuButton<_HeaderMenuAction>(
+      tooltip: "Menu",
+      icon: const Icon(Icons.more_vert, size: 28),
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (action) {
+        switch (action) {
+          case _HeaderMenuAction.about:
+            pushScreenWithNavBar(context, const AboutPage());
+          case _HeaderMenuAction.toggleTheme:
+            context.read<ThemeProvider>().toggle(brightness);
+        }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: _HeaderMenuAction.about,
+          child: Row(
+            children: [
+              Icon(Icons.info_outline),
+              SizedBox(width: 12),
+              Text("About"),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _HeaderMenuAction.toggleTheme,
+          child: Row(
+            children: [
+              Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+              const SizedBox(width: 12),
+              Text(isDark ? "Light Theme" : "Dark Theme"),
+            ],
+          ),
+        ),
       ],
     );
   }

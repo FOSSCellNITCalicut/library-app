@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:library_nitc/aboutPage.dart';
 import 'package:library_nitc/cache/cache_store.dart';
 import 'package:library_nitc/cache/sqlite_cache_store.dart';
-import 'package:library_nitc/chatBotPage.dart';
 import 'package:library_nitc/generated/intl/messages_all.dart';
 import 'package:library_nitc/homePage.dart';
 import 'package:library_nitc/loadingScreen.dart';
 import 'package:library_nitc/notifPage.dart';
 import 'package:library_nitc/profilePage.dart';
+import 'package:library_nitc/qrScannerPage.dart';
 import 'package:library_nitc/theme/app_colors.dart';
 import 'package:library_nitc/theme/app_theme.dart';
 import 'package:library_nitc/theme/theme_provider.dart';
@@ -29,12 +28,6 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  SystemChrome.setSystemUIOverlayStyle(
-    SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-    ),
-  );
   await findSystemLocale();
   await initializeMessages('en');
   await initializeDateFormatting('en', null);
@@ -77,6 +70,10 @@ class MyApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.systemOverlayStyle(Theme.of(context).brightness),
+            child: child!,
+          ),
           home: LoadingScreen(),
         ),
       ),
@@ -92,57 +89,58 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  int currentPageIndex = 0;
-
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    final cs = context.cs;
+
+    ItemConfig navItem(IconData icon, String title) => ItemConfig(
+          icon: Icon(icon),
+          title: title,
+          activeForegroundColor: cs.primary,
+          inactiveForegroundColor: cs.onSurfaceVariant,
+        );
 
     return PersistentTabView(
       controller: persistentTabController,
+      // Also fills the strip behind the status bar, so it must follow the theme.
+      backgroundColor: cs.surface,
+      // Screens extend behind the floating bar. They receive its height as
+      // bottom MediaQuery padding and use that to keep content clear of it.
+      navBarOverlap: const NavBarOverlap.full(),
+      margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       tabs: [
         PersistentTabConfig(
-          screen: SafeArea(child: HomePage()),
-          item: ItemConfig(icon: Icon(Icons.home_outlined), title: "HOME", activeForegroundColor: context.cs.onSurface, activeColorSecondary: context.cs.primary.withValues(alpha: 0.15))
+          screen: const SafeArea(bottom: false, child: HomePage()),
+          item: navItem(Icons.home_outlined, "HOME"),
+        ),
+        // Opens above the tabs instead of being one, so that the camera only
+        // runs while the scanner is on screen.
+        PersistentTabConfig.noScreen(
+          item: navItem(Icons.qr_code_scanner, "SCAN"),
+          onPressed: (context) => Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(builder: (_) => const QrScannerPage()),
+          ),
         ),
         PersistentTabConfig(
-            screen: SafeArea(child: ChatBotPage()),
-            item: ItemConfig(icon: Icon(Icons.chat_bubble_outline), title: "CHATBOT", activeForegroundColor: context.cs.onSurface)
-        ),
-        PersistentTabConfig(
-            screen: SafeArea(child: AboutPage()),
-            item: ItemConfig(icon: Icon(Icons.info_outline), title: "ABOUT", activeForegroundColor: context.cs.onSurface)
-        ),
-        PersistentTabConfig(
-            screen: SafeArea(child: ProfilePage()),
-            item: ItemConfig(icon: Icon(Icons.account_circle_rounded), title: "PROFILE", activeForegroundColor: context.cs.onSurface)
+          screen: SafeArea(bottom: false, child: ProfilePage()),
+          item: navItem(Icons.account_circle_rounded, "PROFILE"),
         ),
       ],
       navBarBuilder: (navBarConfig) => Style7BottomNavBar(
         navBarConfig: navBarConfig,
         navBarDecoration: NavBarDecoration(
-          color: context.cs.surfaceContainerLow,
-
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-      ) ,
+      ),
     );
   }
-
-  // bottomNavigationBar: NavigationBar(
-  // onDestinationSelected: (int index){
-  // setState(() {
-  // currentPageIndex = index;
-  // });
-  // },
-  // selectedIndex: currentPageIndex,
-  // destinations: const <Widget>[
-  // NavigationDestination(icon: Icon(Icons.home_outlined), label: "HOME"),
-  // NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: "CHATBOT"),
-  // NavigationDestination(icon: Icon(Icons.info_outline), label: "ABOUT"),
-  // NavigationDestination(icon: Icon(Icons.account_circle_rounded), label: "PROFILE")
-  // ],
-  // ),
-  // body: <Widget>[
-  // SafeArea(child: HomePage())
-  // ][currentPageIndex],
 }

@@ -14,9 +14,11 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.cs.surface,
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.transparent,
+        foregroundColor: context.cs.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text('Your profile', textAlign: TextAlign.center),
@@ -160,7 +162,7 @@ class _ProfileContentState extends State<_ProfileContent> {
         }
 
         return SingleChildScrollView(
-          child: Column(
+          child: SafeArea(top: false, child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: 30),
@@ -253,7 +255,7 @@ class _ProfileContentState extends State<_ProfileContent> {
                 ),
               ),
             ],
-          ),
+          )),
         );
       },
     );

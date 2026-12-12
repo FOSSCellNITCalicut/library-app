@@ -208,7 +208,7 @@ class _PaymentPageState extends State<PaymentPage> {
         child: Consumer<UserProvider>(
           builder: (context, userProvider, _) {
             return SingleChildScrollView(
-              child: Column(
+              child: SafeArea(top: false, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text("Due pending", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -223,7 +223,7 @@ class _PaymentPageState extends State<PaymentPage> {
                   SizedBox(height: 8),
                   _PayOnOpacSection(outstandingFine: userProvider.outstandingFine),
                 ],
-              ),
+              )),
             );
           },
         ),

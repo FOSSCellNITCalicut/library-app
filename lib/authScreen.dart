@@ -236,7 +236,7 @@ class _AuthScreenState extends State<AuthScreen> {
       backgroundColor: context.cs.surfaceContainerLow,
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
+        child: SafeArea(top: false, child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(height: 80),
@@ -391,7 +391,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 32),
           ],
-        ),
+        )),
       ),
     );
   }

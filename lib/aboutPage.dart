@@ -68,6 +68,8 @@ String _subjectLabel(String callRange) {
 }
 
 class AboutPage extends StatefulWidget {
+  const AboutPage({super.key});
+
   @override
   State<AboutPage> createState() => _AboutPageState();
 }
@@ -102,14 +104,13 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: const Text("About Us"),
+      ),
       body: SingleChildScrollView(
-        child: Column(
+        child: SafeArea(top: false, child: Column(
           children: [
-            Center(
-              child: Text("About Us",
-                  style:
-                      TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: context.cs.primary)),
-            ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Text(
@@ -189,7 +190,7 @@ class _AboutPageState extends State<AboutPage> {
 
             SizedBox(height: 20),
           ],
-        ),
+        )),
       ),
     );
   }

@@ -106,7 +106,7 @@ class _CatalogBooksPageState extends State<CatalogBooksPage> {
     final count = _books.length;
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
       itemCount: _books.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {

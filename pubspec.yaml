@@ -56,6 +56,7 @@ dependencies:
   google_sign_in_web: ^0.12.4+4
   intl_utils: ^2.8.10
   vector_math: ^2.1.4
+  mobile_scanner: ^7.4.4
 
 dev_dependencies:
   flutter_test:

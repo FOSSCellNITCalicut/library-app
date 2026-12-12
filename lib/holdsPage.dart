@@ -109,7 +109,7 @@ class _HoldsPageState extends State<HoldsPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + MediaQuery.paddingOf(context).bottom),
       itemCount: holds.length,
       itemBuilder: (context, index) {
         final hold = holds[index];
