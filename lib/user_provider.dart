@@ -10,6 +10,22 @@ import 'package:library_nitc/globals.dart' show appCacheStore, kBackendBaseUrl;
 
 const String _backendBaseUrl = kBackendBaseUrl;
 
+/// Message shown on every screen once the backend has rejected both the
+/// access token and the refresh token, i.e. there is no way back but a
+/// fresh login.
+const String sessionExpiredMessage = 'Session expired. Please log in again.';
+
+/// Thrown by [UserProvider]'s authenticated requests when the session is
+/// dead: the access token was rejected and the silent refresh failed too.
+///
+/// [toString] is the message to show to the user.
+class SessionExpiredException implements Exception {
+  const SessionExpiredException();
+
+  @override
+  String toString() => sessionExpiredMessage;
+}
+
 class CheckedOutBook {
   final int biblioId;
   final int issueId;
@@ -248,7 +264,13 @@ class UserProvider extends ChangeNotifier {
   late final CachedHttpClient _bookStatusClient;
   late final CachedHttpClient _holdFormClient;
 
-  UserProvider({http.Client? httpClient, CacheStore? cacheStore}) {
+  /// The app's [AuthProvider], wired up in `main`. Optional so tests can
+  /// build a provider on its own; when present it lets any authenticated
+  /// request attempt a silent token refresh after a 401.
+  final AuthProvider? _auth;
+
+  UserProvider({AuthProvider? auth, http.Client? httpClient, CacheStore? cacheStore})
+      : _auth = auth {
     final store = cacheStore ?? appCacheStore;
     _finesClient = CachedHttpClient(
       namespace: 'user_fines',
@@ -276,6 +298,69 @@ class UserProvider extends ChangeNotifier {
     );
   }
 
+  /// True once the backend has rejected both tokens; the profile and home
+  /// screens key off this to offer the LOGIN button.
+  bool get sessionExpired => profileError == sessionExpiredMessage;
+
+  /// Records a dead session.
+  ///
+  /// The cached profile is dropped first: a screen that already holds profile
+  /// data (`profile != null`) never reaches the session-expired branch, so
+  /// without this an expired session stays invisible until some action fails
+  /// with a generic "Server error (401)".
+  void markSessionExpired() {
+    profile = null;
+    _profileFetchedAt = null;
+    profileLoading = false;
+    profileError = sessionExpiredMessage;
+    notifyListeners();
+  }
+
+  /// Runs an authenticated request, recovering once from an expired access
+  /// token: silent refresh, then a single retry with the new token.
+  ///
+  /// When the refresh token is dead too, records the session expiry (so the
+  /// profile and home screens can offer the LOGIN button) and throws
+  /// [SessionExpiredException] so the calling screen shows a real message
+  /// instead of `Server error (401)`.
+  ///
+  /// [cacheClient] is invalidated for [uri] after a refresh, because
+  /// [CachedHttpClient] caches a non-2xx response (401 included) for its
+  /// failure TTL and would otherwise replay it on the retry.
+  Future<http.Response> _guardSession(
+    Uri uri,
+    Future<http.Response> Function(String token) request,
+    String accessToken, {
+    AuthProvider? auth,
+    CachedHttpClient? cacheClient,
+  }) async {
+    final authProvider = auth ?? _auth;
+    var token = accessToken;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final response = await request(token);
+        if (response.statusCode != 401) return response;
+      } catch (error) {
+        // CachedHttpClient throws for non-2xx instead of returning them.
+        if (!_isUnauthorized(error)) rethrow;
+      }
+      if (attempt == 1) break; // refreshed and retried, still unauthorized.
+      if (authProvider == null || !await authProvider.tryRefresh()) break;
+      cacheClient?.invalidate(uri);
+      final refreshed = authProvider.accessToken;
+      if (refreshed == null) break;
+      token = refreshed;
+    }
+    markSessionExpired();
+    throw const SessionExpiredException();
+  }
+
+  /// A 401 as seen through [CachedHttpClient], which throws
+  /// `Exception('HTTP 401: ...')` for non-2xx responses instead of
+  /// returning them.
+  static bool _isUnauthorized(Object error) =>
+      error.toString().contains('HTTP 401');
+
   Future<void> fetchProfile(
     String accessToken, {
     bool forceRefresh = false,
@@ -293,31 +378,20 @@ class UserProvider extends ChangeNotifier {
     profileError = null;
     notifyListeners();
     try {
-      final response = await http.get(
-        Uri.parse('$_backendBaseUrl/api/v1/user/me'),
-        headers: {'Authorization': 'Bearer $accessToken'},
+      final uri = Uri.parse('$_backendBaseUrl/api/v1/user/me');
+      final response = await _guardSession(
+        uri,
+        (token) => http.get(uri, headers: {'Authorization': 'Bearer $token'}),
+        accessToken,
+        auth: authProvider,
       );
-      if (response.statusCode == 401 && authProvider != null) {
-        final refreshed = await authProvider.tryRefresh();
-        if (refreshed) {
-          return fetchProfile(
-            authProvider.accessToken!,
-            forceRefresh: true,
-            authProvider: authProvider,
-          );
-        }
-        profileError = 'Session expired. Please log in again.';
-        profileLoading = false;
-        notifyListeners();
-        return;
-      }
-      if (response.statusCode != 200) {
-        throw 'Server error (${response.statusCode})';
-      }
       profile = UserProfile.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>,
       );
       _profileFetchedAt = DateTime.now();
+    } on SessionExpiredException {
+      // _guardSession already recorded it through markSessionExpired(); the
+      // loading flag is reset in the finally below.
     } catch (e) {
       profileError ??= 'Could not load your profile.';
     } finally {
@@ -353,15 +427,23 @@ class UserProvider extends ChangeNotifier {
     finesError = null;
     notifyListeners();
     try {
-      final response = await _finesClient.get(
-        Uri.parse('$_backendBaseUrl/api/v1/user/fines'),
-        headers: {'Authorization': 'Bearer $accessToken'},
+      final uri = Uri.parse('$_backendBaseUrl/api/v1/user/fines');
+      final response = await _guardSession(
+        uri,
+        (token) => _finesClient.get(
+          uri,
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+        accessToken,
+        cacheClient: _finesClient,
       );
       if (response.statusCode != 200) {
         throw 'Server error (${response.statusCode})';
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       outstandingFine = (data['outstanding_fine'] as num).toDouble();
+    } on SessionExpiredException {
+      finesError = sessionExpiredMessage;
     } catch (e) {
       finesError = 'Could not load your fine information.';
     } finally {
@@ -375,9 +457,11 @@ class UserProvider extends ChangeNotifier {
     historyError = null;
     notifyListeners();
     try {
-      final response = await http.get(
-        Uri.parse('$_backendBaseUrl/api/v1/user/fines/history'),
-        headers: {'Authorization': 'Bearer $accessToken'},
+      final uri = Uri.parse('$_backendBaseUrl/api/v1/user/fines/history');
+      final response = await _guardSession(
+        uri,
+        (token) => http.get(uri, headers: {'Authorization': 'Bearer $token'}),
+        accessToken,
       );
       if (response.statusCode != 200) {
         throw 'Server error (${response.statusCode})';
@@ -387,6 +471,8 @@ class UserProvider extends ChangeNotifier {
           (data['items'] as List<dynamic>? ?? [])
               .map((e) => FineHistoryItem.fromJson(e as Map<String, dynamic>))
               .toList();
+    } on SessionExpiredException {
+      historyError = sessionExpiredMessage;
     } catch (e) {
       historyError = 'Could not load your fine history.';
     } finally {
@@ -400,9 +486,12 @@ class UserProvider extends ChangeNotifier {
   /// renewal counts for the in-app renew dialog.
   /// Throws on any failure; callers should treat that as "not borrowed".
   Future<BookStatus> fetchBookStatus(String accessToken, int biblioId) async {
-    final response = await _bookStatusClient.get(
-      Uri.parse('$_backendBaseUrl/api/v1/user/book-status/$biblioId'),
-      headers: {'Authorization': 'Bearer $accessToken'},
+    final uri = Uri.parse('$_backendBaseUrl/api/v1/user/book-status/$biblioId');
+    final response = await _guardSession(
+      uri,
+      (token) => _bookStatusClient.get(uri, headers: {'Authorization': 'Bearer $token'}),
+      accessToken,
+      cacheClient: _bookStatusClient,
     );
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode})';
@@ -416,9 +505,12 @@ class UserProvider extends ChangeNotifier {
   /// and whether Koha will accept a hold on this book at all.
   /// Throws on any failure; callers should show a "try the OPAC website" state.
   Future<HoldForm> fetchHoldForm(String accessToken, int biblioId) async {
-    final response = await _holdFormClient.get(
-      Uri.parse('$_backendBaseUrl/api/v1/user/holds/$biblioId/form'),
-      headers: {'Authorization': 'Bearer $accessToken'},
+    final uri = Uri.parse('$_backendBaseUrl/api/v1/user/holds/$biblioId/form');
+    final response = await _guardSession(
+      uri,
+      (token) => _holdFormClient.get(uri, headers: {'Authorization': 'Bearer $token'}),
+      accessToken,
+      cacheClient: _holdFormClient,
     );
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode})';
@@ -434,13 +526,18 @@ class UserProvider extends ChangeNotifier {
     int biblioId,
     String branchCode,
   ) async {
-    final response = await http.post(
-      Uri.parse('$_backendBaseUrl/api/v1/user/holds/$biblioId'),
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'branch_code': branchCode}),
+    final uri = Uri.parse('$_backendBaseUrl/api/v1/user/holds/$biblioId');
+    final response = await _guardSession(
+      uri,
+      (token) => http.post(
+        uri,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'branch_code': branchCode}),
+      ),
+      accessToken,
     );
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode})';
@@ -459,9 +556,12 @@ class UserProvider extends ChangeNotifier {
     holdsError = null;
     notifyListeners();
     try {
-      final response = await _holdsClient.get(
-        Uri.parse('$_backendBaseUrl/api/v1/user/holds'),
-        headers: {'Authorization': 'Bearer $accessToken'},
+      final uri = Uri.parse('$_backendBaseUrl/api/v1/user/holds');
+      final response = await _guardSession(
+        uri,
+        (token) => _holdsClient.get(uri, headers: {'Authorization': 'Bearer $token'}),
+        accessToken,
+        cacheClient: _holdsClient,
       );
       if (response.statusCode != 200) {
         throw 'Server error (${response.statusCode})';
@@ -471,6 +571,8 @@ class UserProvider extends ChangeNotifier {
           (data['items'] as List<dynamic>? ?? [])
               .map((e) => HoldItem.fromJson(e as Map<String, dynamic>))
               .toList();
+    } on SessionExpiredException {
+      holdsError = sessionExpiredMessage;
     } catch (e) {
       holdsError = 'Could not load your holds.';
     } finally {
@@ -484,9 +586,11 @@ class UserProvider extends ChangeNotifier {
   /// Never throws on a Koha-side rejection -- that comes back as
   /// RenewResult(success: false, message: ...).
   Future<RenewResult> renewBook(String accessToken, int issueId) async {
-    final response = await http.post(
-      Uri.parse('$_backendBaseUrl/api/v1/user/renew/$issueId'),
-      headers: {'Authorization': 'Bearer $accessToken'},
+    final uri = Uri.parse('$_backendBaseUrl/api/v1/user/renew/$issueId');
+    final response = await _guardSession(
+      uri,
+      (token) => http.post(uri, headers: {'Authorization': 'Bearer $token'}),
+      accessToken,
     );
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode})';
@@ -498,7 +602,13 @@ class UserProvider extends ChangeNotifier {
     );
     if (result.success) {
       _bookStatusClient.invalidateAll();
-      await fetchProfile(accessToken, forceRefresh: true);
+      // The guard may have rotated the token, so re-read it: the access
+      // token passed in could already be rejected by the backend.
+      await fetchProfile(
+        _auth?.accessToken ?? accessToken,
+        forceRefresh: true,
+        authProvider: _auth,
+      );
     }
     return result;
   }
@@ -511,9 +621,11 @@ class UserProvider extends ChangeNotifier {
     String accessToken,
     String reserveId,
   ) async {
-    final response = await http.post(
-      Uri.parse('$_backendBaseUrl/api/v1/user/holds/$reserveId/cancel'),
-      headers: {'Authorization': 'Bearer $accessToken'},
+    final uri = Uri.parse('$_backendBaseUrl/api/v1/user/holds/$reserveId/cancel');
+    final response = await _guardSession(
+      uri,
+      (token) => http.post(uri, headers: {'Authorization': 'Bearer $token'}),
+      accessToken,
     );
     if (response.statusCode != 200) {
       throw 'Server error (${response.statusCode})';
