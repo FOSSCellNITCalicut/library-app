@@ -20,7 +20,7 @@ class BookSharingCornerPage extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16),
-        child: Column(
+        child: SafeArea(top: false, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DonateBooksCard(),
@@ -28,7 +28,7 @@ class BookSharingCornerPage extends StatelessWidget {
             const Text("Latest Donations", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),),
             LatestDonationList()
           ],
-        )
+        ))
       ),
     );
   }
@@ -102,7 +102,7 @@ class BookDonationScreen extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(12),
-        child: Column(
+        child: SafeArea(top: false, child: Column(
           children: [
             Wrap(
               alignment: WrapAlignment.center,
@@ -130,7 +130,7 @@ Thank you for your generosity and support!''')
             Divider(),
             BookDonationForm()
           ],
-        ),
+        )),
       ),
     );
   }

@@ -56,11 +56,15 @@ dependencies:
   google_sign_in_web: ^0.12.4+4
   intl_utils: ^2.8.10
   vector_math: ^2.1.4
+  mobile_scanner: ^7.4.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   sqflite_common_ffi: ^2.3.4+3
+  # Used by tests to install TestFlutterSecureStoragePlatform as the
+  # FlutterSecureStoragePlatform.instance.
+  flutter_secure_storage_platform_interface: ^1.1.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

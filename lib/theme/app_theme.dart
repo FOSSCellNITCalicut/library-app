@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app_colors.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -6,6 +7,19 @@ import 'app_colors.dart';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 abstract final class AppTheme {
+  /// System bars for a screen whose background follows the theme: dark icons
+  /// on light, light icons on dark.
+  static SystemUiOverlayStyle systemOverlayStyle(Brightness brightness) {
+    final icons = brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: AppColors.transparent,
+      statusBarIconBrightness: icons,
+      statusBarBrightness: brightness, // iOS: brightness of the bar itself
+      systemNavigationBarColor: AppColors.transparent,
+      systemNavigationBarIconBrightness: icons,
+    );
+  }
+
   static ThemeData get light => ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(

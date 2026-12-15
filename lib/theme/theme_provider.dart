@@ -8,18 +8,10 @@ class ThemeProvider extends ChangeNotifier {
   ThemeMode _mode = ThemeMode.system;
   ThemeMode get mode => _mode;
 
-  void toggle() {
-    _mode = switch (_mode) {
-      ThemeMode.system => ThemeMode.light,
-      ThemeMode.light => ThemeMode.dark,
-      ThemeMode.dark => ThemeMode.system,
-    };
+  /// Switches to the opposite of [current], the brightness now on screen.
+  /// Passed in because [mode] is [ThemeMode.system] until the first toggle.
+  void toggle(Brightness current) {
+    _mode = current == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
     notifyListeners();
   }
-
-  IconData get icon => switch (_mode) {
-    ThemeMode.system => Icons.brightness_auto,
-    ThemeMode.light => Icons.light_mode,
-    ThemeMode.dark => Icons.dark_mode,
-  };
 }

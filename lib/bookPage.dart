@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:library_nitc/auth_provider.dart';
 import 'package:library_nitc/globals.dart';
 import 'package:library_nitc/theme/app_colors.dart';
+import 'package:library_nitc/theme/app_theme.dart';
 import 'package:library_nitc/user_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -292,7 +293,9 @@ class _BookPageState extends State<BookPage> {
   return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        foregroundColor: context.cs.onSurface,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: AppTheme.systemOverlayStyle(Theme.of(context).brightness),
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: Icon(Icons.arrow_back),
@@ -306,7 +309,7 @@ class _BookPageState extends State<BookPage> {
     body: SingleChildScrollView(
       controller: _scrollController,
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
+      child: SafeArea(top: false, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BookDetailCard(book: b),
@@ -336,7 +339,7 @@ class _BookPageState extends State<BookPage> {
           if (b.searchString != null && b.searchString!.isNotEmpty)
             _buildSimilarBooksSection(b.searchString!),
         ],
-      ),
+      )),
     ),
   );
 }
@@ -542,10 +545,16 @@ class _BookDetailCardState extends State<BookDetailCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.message)),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not renew. Try again later.")),
+        SnackBar(
+          content: Text(
+            e is SessionExpiredException
+                ? e.toString()
+                : "Could not renew. Try again later.",
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _renewLoading = false);
@@ -1117,7 +1126,9 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
     } catch (e) {
       setState(() {
         _loading = false;
-        _loadError = 'Could not check hold availability for this item.';
+        _loadError = e is SessionExpiredException
+            ? e.toString()
+            : 'Could not check hold availability for this item.';
       });
     }
   }
@@ -1140,7 +1151,12 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      _showResultDialog(success: false, message: 'Could not place hold. Try again later.');
+      _showResultDialog(
+        success: false,
+        message: e is SessionExpiredException
+            ? e.toString()
+            : 'Could not place hold. Try again later.',
+      );
     }
   }
 
@@ -1180,7 +1196,7 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
         ),
         title: Text("Place Hold"),
       ),
-      body: Padding(
+      body: SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1240,7 @@ class _PlaceHoldScreenState extends State<PlaceHoldScreen> {
             Expanded(child: _buildBody()),
           ],
         ),
-      ),
+      )),
     );
   }
 

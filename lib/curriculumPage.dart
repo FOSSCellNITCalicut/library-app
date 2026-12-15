@@ -75,7 +75,7 @@ class _ProgrammeSelectionPageState extends State<ProgrammeSelectionPage> {
           final entries = programmes.entries.toList();
 
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             itemCount: entries.length,
             itemBuilder: (context, index) {
               final entry = entries[index];
@@ -144,7 +144,7 @@ class BranchSelectionPage extends StatelessWidget {
       body: entries.isEmpty
           ? const Center(child: Text('No branches available'))
           : ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
               itemCount: entries.length,
               itemBuilder: (context, index) {
                 final entry = entries[index];
@@ -222,7 +222,7 @@ class CourseSelectionPage extends StatelessWidget {
       body: entries.isEmpty
           ? const Center(child: Text('No courses available'))
           : ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
               itemCount: entries.length,
               itemBuilder: (context, index) {
                 final entry = entries[index];
