@@ -178,6 +178,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The single in-flight refresh shared by all callers.
+  ///
+  /// Several screens can 401 at the same moment (profile + fines + holds all
+  /// fire together when the access token dies). Without this, each one would
+  /// POST /auth/refresh with the same refresh token: the first rotation wins
+  /// and every other request presents a token that is already stale, which the
+  /// backend flags as refresh-token reuse.
+  Future<bool>? _refreshInFlight;
+
   /// POST /api/v1/auth/refresh
   ///
   /// Called on app startup (if a stored refresh token exists) or when the
@@ -185,7 +194,16 @@ class AuthProvider extends ChangeNotifier {
   ///
   /// Returns true if the refresh succeeded, false if the session has expired
   /// and the user must log in again.
-  Future<bool> tryRefresh() async {
+  ///
+  /// Concurrent callers share one rotation ([_refreshInFlight]) instead of
+  /// racing each other with the same token.
+  Future<bool> tryRefresh() {
+    return _refreshInFlight ??= _performRefresh().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
+
+  Future<bool> _performRefresh() async {
     final stored = await _secureStorage.read(key: _refreshTokenKey);
     if (stored == null) return false;
 
